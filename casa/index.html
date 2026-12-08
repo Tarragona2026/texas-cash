@@ -712,6 +712,11 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
   #feed { flex:0 0 430px; }
 }
 </style>
+<style>
+.pola.vid { position:relative; }
+.pola.vid::before { content:'▶'; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:64px; height:64px; line-height:64px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:26px; text-align:center; pointer-events:none; z-index:2; }
+a.pill.save { display:inline-block; text-decoration:none; }
+</style>
 </head>
 <body>
 <div class="demo" id="demo"></div>
@@ -743,8 +748,8 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 <script>
 (function () {
   var L10N = {
-    it: { loc:'it-IT', other:'Español', sub:'Matteo, Leslie e Leo · 22 dicembre – 4 gennaio', save:'Salva foto', onmap:'Vedi sulla mappa', wait:'Carico…', bad:'Questo link non è completo: chiedete di rimandarlo.', err:'Non riesco a leggere il diario ora. Riprovate più tardi.', trip:'Tutto il viaggio', empty:'Qui non c’è ancora niente.', close:'Chiudi', demo:'ANTEPRIMA · testi, foto e luoghi sono di esempio' },
-    es: { loc:'es-ES', other:'Italiano', sub:'Matteo, Leslie y Leo · 22 de diciembre – 4 de enero', save:'Guardar foto', onmap:'Ver en el mapa', wait:'Cargando…', bad:'Este enlace no está completo: pidan que se lo envíen otra vez.', err:'No consigo leer el diario ahora. Inténtenlo más tarde.', trip:'Todo el viaje', empty:'Todavía no hay nada aquí.', close:'Cerrar', demo:'VISTA PREVIA · textos, fotos y lugares son de ejemplo' }
+    it: { loc:'it-IT', other:'Español', sub:'Matteo, Leslie e Leo · 22 dicembre – 4 gennaio', save:'Salva foto', watch:'Guarda il video', onmap:'Vedi sulla mappa', wait:'Carico…', bad:'Questo link non è completo: chiedete di rimandarlo.', err:'Non riesco a leggere il diario ora. Riprovate più tardi.', trip:'Tutto il viaggio', empty:'Qui non c’è ancora niente.', close:'Chiudi', demo:'ANTEPRIMA · testi, foto e luoghi sono di esempio' },
+    es: { loc:'es-ES', other:'Italiano', sub:'Matteo, Leslie y Leo · 22 de diciembre – 4 de enero', save:'Guardar foto', watch:'Ver el vídeo', onmap:'Ver en el mapa', wait:'Cargando…', bad:'Este enlace no está completo: pidan que se lo envíen otra vez.', err:'No consigo leer el diario ahora. Inténtenlo más tarde.', trip:'Todo el viaje', empty:'Todavía no hay nada aquí.', close:'Cerrar', demo:'VISTA PREVIA · textos, fotos y lugares son de ejemplo' }
   };
 
   /* disegni al posto delle foto vere, in JPEG cosi' si possono salvare */
@@ -818,9 +823,13 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
       x.imgs.forEach(function (src, n) {
         var name = 'xmas-texas-' + x.day + '-' + x.time.replace(':', '') + '-' + (n + 1) + '.jpg', fig = el('div', 'fig');
         var p = el('button', 'pola'); p.type = 'button'; var im = el('img'); im.src = src; im.alt = x.text; p.appendChild(im);
-        p.onclick = function () { big(x, src, name); }; fig.appendChild(p);
+        var yt = x.meta && x.meta[n] && x.meta[n].yt;
+        if (yt) { p.className = 'pola vid'; p.setAttribute('aria-label', T.watch); }
+        p.onclick = function () { if (yt) window.open('https://www.youtube.com/watch?v=' + yt, '_blank', 'noopener'); else big(x, src, name); }; fig.appendChild(p);
         var w2 = x.meta && x.meta[n] && x.meta[n].when; if (w2) fig.appendChild(el('div', 'meta', dayName(w2.day, true) + ' · ' + w2.time));
-        fig.appendChild(saveButton(src, name)); card.appendChild(fig);
+        if (yt) { var a = el('a', 'pill save', '▶ ' + T.watch); a.href = 'https://www.youtube.com/watch?v=' + yt; a.target = '_blank'; a.rel = 'noopener'; fig.appendChild(a); }
+        else fig.appendChild(saveButton(src, name));
+        card.appendChild(fig);
       });
       if (x.note) card.appendChild(el('div', 'post', x.note));
       feed.appendChild(card);
@@ -859,7 +868,7 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
         var u = PHOTOS[id], m = (p.pm || [])[i] || {}; if (!u) return;
         var shot = m.shot ? p.user + '|' + Math.floor(m.shot / 1000) + '|' + (ok(m.loc) ? m.loc.la.toFixed(4) : '') : u;
         if (seen[u] || (seen[shot] && seen[shot] !== post)) return; seen[u] = seen[shot] = post;
-        imgs.push(u); meta.push({ loc:ok(m.loc) ? m.loc : null, when:m.day && (m.day !== p.day || m.time !== p.time) ? { day:String(m.day), time:String(m.time) } : null });
+        imgs.push(u); meta.push({ yt:/^[A-Za-z0-9_-]{6,20}$/.test(m.yt || '') ? m.yt : '', loc:ok(m.loc) ? m.loc : null, when:m.day && (m.day !== p.day || m.time !== p.time) ? { day:String(m.day), time:String(m.time) } : null });
       });
       var own = meta.map(function (m) { return m.loc; }).filter(Boolean)[0], loc = own || (ok(p.loc) ? p.loc : {});
       return { day:String(p.day), time:String(p.time || ''), who:String(p.user || ''), text:String(p.text || ''), la:ok(loc) ? loc.la : null, lo:loc.lo, imgs:imgs, meta:meta, empty:!imgs.length && (p.photos || []).length > 0 };
