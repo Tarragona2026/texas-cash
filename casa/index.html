@@ -808,6 +808,7 @@ a.pill.save { display:inline-block; text-decoration:none; }
   function play(fig, cover, id) {
     var f = el('iframe', 'player'); f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0';
     f.title = L10N[lang].watch; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+    var im = cover.querySelector('img'); if (im && im.naturalWidth > im.naturalHeight) f.style.aspectRatio = im.naturalWidth + ' / ' + im.naturalHeight;   // video girato in orizzontale
     fig.replaceChild(f, cover);
   }
 
