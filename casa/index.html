@@ -724,6 +724,10 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 .pola.vid::before { content:'▶'; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:64px; height:64px; line-height:64px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:26px; text-align:center; pointer-events:none; z-index:2; }
 #bigSave, #bigYt { margin:0; }
 #big .pill { color:var(--ink); }
+#map.full { position:fixed; inset:0; z-index:1500; width:100%; height:100%; height:100dvh; min-height:0; border:0; }
+.mapbtn { font:600 .95rem -apple-system, system-ui, sans-serif; border:0; border-radius:10px; background:#fff; color:#222; padding:9px 13px; box-shadow:0 1px 5px rgba(0,0,0,.4); cursor:pointer; }
+#map.full .leaflet-top { top:env(safe-area-inset-top); }
+#map.full .leaflet-bottom { bottom:env(safe-area-inset-bottom); }
 </style>
 </head>
 <body>
@@ -761,8 +765,8 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 <script>
 (function () {
   var L10N = {
-    it: { loc:'it-IT', other:'Español', sub:'Matteo, Leslie e Leo · 22 dicembre – 4 gennaio', save:'Salva foto', watch:'Guarda il video', onmap:'Vedi sulla mappa', wait:'Carico…', bad:'Questo link non è completo: chiedete di rimandarlo.', err:'Non riesco a leggere il diario ora. Riprovate più tardi.', trip:'Tutto il viaggio', empty:'Qui non c’è ancora niente.', close:'Chiudi', demo:'ANTEPRIMA · testi, foto e luoghi sono di esempio' },
-    es: { loc:'es-ES', other:'Italiano', sub:'Matteo, Leslie y Leo · 22 de diciembre – 4 de enero', save:'Guardar foto', watch:'Ver el vídeo', onmap:'Ver en el mapa', wait:'Cargando…', bad:'Este enlace no está completo: pidan que se lo envíen otra vez.', err:'No consigo leer el diario ahora. Inténtenlo más tarde.', trip:'Todo el viaje', empty:'Todavía no hay nada aquí.', close:'Cerrar', demo:'VISTA PREVIA · textos, fotos y lugares son de ejemplo' }
+    it: { loc:'it-IT', other:'Español', sub:'Matteo, Leslie e Leo · 22 dicembre – 4 gennaio', save:'Salva foto', bigmap:'Mappa grande', watch:'Guarda il video', onmap:'Vedi sulla mappa', wait:'Carico…', bad:'Questo link non è completo: chiedete di rimandarlo.', err:'Non riesco a leggere il diario ora. Riprovate più tardi.', trip:'Tutto il viaggio', empty:'Qui non c’è ancora niente.', close:'Chiudi', demo:'ANTEPRIMA · testi, foto e luoghi sono di esempio' },
+    es: { loc:'es-ES', other:'Italiano', sub:'Matteo, Leslie y Leo · 22 de diciembre – 4 de enero', save:'Guardar foto', bigmap:'Mapa grande', watch:'Ver el vídeo', onmap:'Ver en el mapa', wait:'Cargando…', bad:'Este enlace no está completo: pidan que se lo envíen otra vez.', err:'No consigo leer el diario ahora. Inténtenlo más tarde.', trip:'Todo el viaje', empty:'Todavía no hay nada aquí.', close:'Cerrar', demo:'VISTA PREVIA · textos, fotos y lugares son de ejemplo' }
   };
 
   /* disegni al posto delle foto vere, in JPEG cosi' si possono salvare */
@@ -798,8 +802,27 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
   L.tileLayer(web ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom:19, attribution:web ? '&copy; OpenStreetMap' : 'Tiles &copy; Esri' }).addTo(map);
   } else $('map').style.display = 'none';
 
+  /* mappa a tutto schermo: ci si muove col dito, si ingrandisce con due dita */
+  var mapBtn = null;
+  function mapLabel() { if (mapBtn) mapBtn.textContent = $('map').classList.contains('full') ? '✕ ' + L10N[lang].close : '⛶ ' + L10N[lang].bigmap; }
+  function fullMap(on) {
+    if (!map || $('map').classList.contains('full') === on) return;
+    $('map').classList.toggle('full', on); mapLabel();
+    var c = map.getCenter(); map.invalidateSize(); map.setView(c, map.getZoom(), { animate:false });
+  }
+  if (map) {
+    var ctl = L.control({ position:'topleft' });
+    ctl.onAdd = function () {
+      mapBtn = el('button', 'mapbtn'); mapBtn.type = 'button'; L.DomEvent.disableClickPropagation(mapBtn);
+      mapBtn.onclick = function () { fullMap(!$('map').classList.contains('full')); };
+      return mapBtn;
+    };
+    ctl.addTo(map);
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fullMap(false); });
+
   function chip(box, label, on, fn) { var b = el('button', 'pill', label); b.type = 'button'; b.setAttribute('aria-pressed', on); b.onclick = fn; box.appendChild(b); }
-  function mark(card) { var o = document.querySelector('article.on'); if (o) o.classList.remove('on'); card.classList.add('on'); }
+  function mark(card) { fullMap(false); var o = document.querySelector('article.on'); if (o) o.classList.remove('on'); card.classList.add('on'); }
   /* sul telefono si apre il foglio di condivisione (su iPhone: "Salva immagine"), sul computer si scarica il file */
   function savePhoto(src, name) {
     var bin = atob(src.split(',')[1]), buf = new Uint8Array(bin.length);
@@ -841,7 +864,7 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
   function render() {
     var T = L10N[lang];
     document.documentElement.lang = lang;
-    $('demo').textContent = T.demo; $('demo').style.display = DEMO ? '' : 'none'; $('sub').textContent = T.sub; $('lang').textContent = T.other; $('close').textContent = T.close;
+    $('demo').textContent = T.demo; $('demo').style.display = DEMO ? '' : 'none'; $('sub').textContent = T.sub; $('lang').textContent = T.other; $('close').textContent = T.close; mapLabel();
     var db = $('days'); db.innerHTML = '';
     chip(db, T.trip, !day, function () { day = ''; render(); });
     DATA.map(function (x) { return x.day; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).forEach(function (d) { chip(db, dayName(d, true), day === d, function () { day = d; render(); }); });
