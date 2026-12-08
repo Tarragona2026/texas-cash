@@ -818,10 +818,20 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
       x.imgs.forEach(function (src, n) {
         var name = 'xmas-texas-' + x.day + '-' + x.time.replace(':', '') + '-' + (n + 1) + '.jpg', fig = el('div', 'fig');
         var p = el('button', 'pola'); p.type = 'button'; var im = el('img'); im.src = src; im.alt = x.text; p.appendChild(im);
-        p.onclick = function () { big(x, src, name); }; fig.appendChild(p); fig.appendChild(saveButton(src, name)); card.appendChild(fig);
+        p.onclick = function () { big(x, src, name); }; fig.appendChild(p);
+        var w2 = x.meta && x.meta[n] && x.meta[n].when; if (w2) fig.appendChild(el('div', 'meta', dayName(w2.day, true) + ' · ' + w2.time));
+        fig.appendChild(saveButton(src, name)); card.appendChild(fig);
       });
       if (x.note) card.appendChild(el('div', 'post', x.note));
       feed.appendChild(card);
+      // ogni foto scattata in un altro posto ha il suo cerchio
+      var done = {};
+      if (map) (x.meta || []).forEach(function (m, n) {
+        if (!m.loc) return; var key = m.loc.la.toFixed(3) + ',' + m.loc.lo.toFixed(3);
+        if (done[key] || (x.la != null && key === x.la.toFixed(3) + ',' + x.lo.toFixed(3))) return; done[key] = 1;
+        var at = [m.loc.la, m.loc.lo]; pts.push(at);
+        L.marker(at, { icon:L.divIcon({ className:'', iconSize:[44, 44], iconAnchor:[22, 22], html:'<div class="mk" style="background-image:url(\'' + x.imgs[n] + '\')"></div>' }) }).addTo(layer).on('click', function () { mark(card); card.scrollIntoView({ behavior:'smooth', block:'start' }); });
+      });
       if (!map || x.la == null) return;
       var ll = [x.la, x.lo]; pts.push(ll);
       var icon = L.divIcon({ className:'', iconSize:[44, 44], iconAnchor:[22, 22], html:'<div class="mk" style="background-image:url(\'' + (x.imgs[0] || '') + '\')"></div>' });
@@ -840,11 +850,20 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
   var timer = null;
   function soon() { clearTimeout(timer); timer = setTimeout(rebuild, 200); }
   function rebuild() {
-    DATA = POSTS.map(function (p) {
-      var loc = p.loc || {};
-      return { day:String(p.day), time:String(p.time || ''), who:String(p.user || ''), text:String(p.text || ''), la:typeof loc.la === 'number' ? loc.la : null, lo:loc.lo,
-        imgs:(p.photos || []).map(function (id) { return PHOTOS[id]; }).filter(Boolean) };
-    }).sort(function (a, b) { return (a.day + a.time).localeCompare(b.day + b.time); });
+    var seen = {}, post = 0;
+    function ok(l) { return l && typeof l.la === 'number' && typeof l.lo === 'number'; }
+    // prima i fogli con del testo: la copia della stessa foto presa dall'album viene scartata
+    DATA = POSTS.slice().sort(function (a, b) { return (b.text ? 1 : 0) - (a.text ? 1 : 0) || (b.photos || []).length - (a.photos || []).length; }).map(function (p) {
+      var imgs = [], meta = []; post++;
+      (p.photos || []).forEach(function (id, i) {
+        var u = PHOTOS[id], m = (p.pm || [])[i] || {}; if (!u) return;
+        var shot = m.shot ? p.user + '|' + Math.floor(m.shot / 1000) + '|' + (ok(m.loc) ? m.loc.la.toFixed(4) : '') : u;
+        if (seen[u] || (seen[shot] && seen[shot] !== post)) return; seen[u] = seen[shot] = post;
+        imgs.push(u); meta.push({ loc:ok(m.loc) ? m.loc : null, when:m.day && (m.day !== p.day || m.time !== p.time) ? { day:String(m.day), time:String(m.time) } : null });
+      });
+      var own = meta.map(function (m) { return m.loc; }).filter(Boolean)[0], loc = own || (ok(p.loc) ? p.loc : {});
+      return { day:String(p.day), time:String(p.time || ''), who:String(p.user || ''), text:String(p.text || ''), la:ok(loc) ? loc.la : null, lo:loc.lo, imgs:imgs, meta:meta, empty:!imgs.length && (p.photos || []).length > 0 };
+    }).filter(function (x) { return x.text || !x.empty; }).sort(function (a, b) { return (a.day + a.time).localeCompare(b.day + b.time); });
     render();
   }
   function listen() {
