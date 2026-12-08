@@ -714,6 +714,7 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 </style>
 <style>
 .pola.vid { position:relative; }
+.player { display:block; width:100%; aspect-ratio:9 / 16; max-height:70vh; border:0; background:#000; border-radius:6px; }
 .pola.vid::before { content:'▶'; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:64px; height:64px; line-height:64px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:26px; text-align:center; pointer-events:none; z-index:2; }
 a.pill.save { display:inline-block; text-decoration:none; }
 </style>
@@ -803,6 +804,13 @@ a.pill.save { display:inline-block; text-decoration:none; }
     $('bigSave').textContent = '⬇︎ ' + L10N[lang].save; $('bigSave').onclick = function () { savePhoto(src, name); };
   }
 
+  /* il video parte dentro la pagina, al posto della copertina */
+  function play(fig, cover, id) {
+    var f = el('iframe', 'player'); f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0';
+    f.title = L10N[lang].watch; f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true; f.referrerPolicy = 'strict-origin-when-cross-origin';
+    fig.replaceChild(f, cover);
+  }
+
   function render() {
     var T = L10N[lang];
     document.documentElement.lang = lang;
@@ -825,7 +833,7 @@ a.pill.save { display:inline-block; text-decoration:none; }
         var p = el('button', 'pola'); p.type = 'button'; var im = el('img'); im.src = src; im.alt = x.text; p.appendChild(im);
         var yt = x.meta && x.meta[n] && x.meta[n].yt;
         if (yt) { p.className = 'pola vid'; p.setAttribute('aria-label', T.watch); }
-        p.onclick = function () { if (yt) window.open('https://www.youtube.com/watch?v=' + yt, '_blank', 'noopener'); else big(x, src, name); }; fig.appendChild(p);
+        p.onclick = function () { if (yt) play(fig, p, yt); else big(x, src, name); }; fig.appendChild(p);
         var w2 = x.meta && x.meta[n] && x.meta[n].when; if (w2) fig.appendChild(el('div', 'meta', dayName(w2.day, true) + ' · ' + w2.time));
         if (yt) { var a = el('a', 'pill save', '▶ ' + T.watch); a.href = 'https://www.youtube.com/watch?v=' + yt; a.target = '_blank'; a.rel = 'noopener'; fig.appendChild(a); }
         else fig.appendChild(saveButton(src, name));
@@ -857,7 +865,7 @@ a.pill.save { display:inline-block; text-decoration:none; }
 
   /* dati veri: solo cio' che e' stato acceso con "Mostra anche a casa" */
   var timer = null;
-  function soon() { clearTimeout(timer); timer = setTimeout(rebuild, 200); }
+  function soon() { clearTimeout(timer); timer = setTimeout(function () { if (document.querySelector('iframe.player')) soon(); else rebuild(); }, 200); }
   function rebuild() {
     var seen = {}, post = 0;
     function ok(l) { return l && typeof l.la === 'number' && typeof l.lo === 'number'; }
@@ -866,7 +874,7 @@ a.pill.save { display:inline-block; text-decoration:none; }
       var imgs = [], meta = []; post++;
       (p.photos || []).forEach(function (id, i) {
         var u = PHOTOS[id], m = (p.pm || [])[i] || {}; if (!u) return;
-        var shot = m.shot ? p.user + '|' + Math.floor(m.shot / 1000) + '|' + (ok(m.loc) ? m.loc.la.toFixed(4) : '') : u;
+        var shot = m.yt ? 'yt|' + m.yt : m.shot ? p.user + '|' + Math.floor(m.shot / 1000) + '|' + (ok(m.loc) ? m.loc.la.toFixed(4) : '') : u;
         if (seen[u] || (seen[shot] && seen[shot] !== post)) return; seen[u] = seen[shot] = post;
         imgs.push(u); meta.push({ yt:/^[A-Za-z0-9_-]{6,20}$/.test(m.yt || '') ? m.yt : '', loc:ok(m.loc) ? m.loc : null, when:m.day && (m.day !== p.day || m.time !== p.time) ? { day:String(m.day), time:String(m.time) } : null });
       });
