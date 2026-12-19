@@ -5,5 +5,38 @@ service cloud.firestore {
     match /trips/{trip}/{document=**} {
       allow read, write: if request.auth != null;
     }
+
+    // Pagina per la famiglia: chi ha il link (la chiave) legge; scrive solo un telefono iscritto al viaggio.
+    match /family/{key} {
+      function isMember() {
+        return request.auth != null && exists(/databases/$(database)/documents/trips/$(get(/databases/$(database)/documents/family/$(key)/private/owner).data.trip)/members/$(request.auth.uid));
+      }
+      // collega la chiave al viaggio: si crea una volta sola e nessuno puo' rileggerlo
+      match /private/owner {
+        allow create: if request.auth != null && exists(/databases/$(database)/documents/trips/$(request.resource.data.trip)/members/$(request.auth.uid));
+      }
+      match /posts/{id} {
+        allow read: if request.auth != null;
+        allow write: if isMember();
+      }
+      // commenti della famiglia: chi ha il link (la chiave) legge e scrive; nessuno li modifica; li cancella l'autore o un telefono iscritto
+      match /comments/{id} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['post', 'name', 'text', 'uid', 'createdAt', 're', 'own'])
+          && request.resource.data.post is string && request.resource.data.post.size() > 0 && request.resource.data.post.size() <= 128
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.uid == request.auth.uid
+          && (!('re' in request.resource.data) || (request.resource.data.re is string && request.resource.data.re.size() <= 128))
+          && (!('own' in request.resource.data) || request.resource.data.own == false || isMember())   // "own": risposta dei telefoni iscritti, evidenziata nella pagina
+          && request.resource.data.createdAt == request.time;
+        allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || isMember());
+      }
+      match /photos/{id} {
+        allow get: if request.auth != null;
+        allow write: if isMember();
+      }
+    }
   }
 }

@@ -701,6 +701,20 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 .fig { margin-bottom:14px; }
 .save { display:block; margin-top:10px; }
 .post { display:inline-block; max-width:300px; background:linear-gradient(160deg,#fff6a8,#ffe66d); color:#4a3b00; font:1.15rem/1.35 var(--hand); padding:14px 16px; border-radius:4px 4px 14px 4px; box-shadow:0 3px 8px rgba(0,0,0,.18); transform:rotate(1.5deg); margin-top:10px; }
+.cm { margin-top:14px; max-width:420px; }
+.cm .c { font:1rem/1.35 var(--hand); background:var(--card); border:1px solid var(--rule); border-radius:10px; padding:6px 10px; margin:0 0 6px; }
+.cm .c b { color:var(--red); font-weight:700; }
+.cm .c small { color:var(--soft); margin-left:6px; font:.75rem system-ui,sans-serif; }
+.acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.acts .save { margin-top:0; display:inline-block; }
+.cm .c.re { margin-left:22px; }
+.cm .c.own { background:#fff3b8; border-color:#e6c84a; }
+.cm .c .tag { background:var(--red); color:#fff; font:.65rem system-ui,sans-serif; border-radius:8px; padding:1px 6px; margin-left:6px; vertical-align:middle; }
+.cm .lnk { background:none; border:0; color:var(--soft); font:.8rem system-ui,sans-serif; padding:2px 8px 6px 0; cursor:pointer; }
+.cm form { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.cm input, .cm textarea { font:16px/1.3 system-ui,sans-serif; color:var(--ink); background:var(--card); border:1px solid var(--rule); border-radius:8px; padding:7px 9px; width:100%; box-sizing:border-box; }
+.cm textarea { resize:vertical; min-height:42px; }
+.cm .err { color:var(--red); font:.85rem system-ui,sans-serif; }
 .empty { font:1.2rem var(--hand); color:var(--soft); padding-top:20px; }
 .mk { width:44px; height:44px; border-radius:50%; border:3px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.4); background:#ffe66d center/cover; display:flex; align-items:center; justify-content:center; font-size:20px; }
 #big { position:fixed; inset:0; z-index:2000; background:#000; display:none; flex-direction:column; gap:8px; padding:calc(8px + env(safe-area-inset-top)) 0 calc(10px + env(safe-area-inset-bottom)); touch-action:none; }
@@ -765,8 +779,8 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 <script>
 (function () {
   var L10N = {
-    it: { loc:'it-IT', other:'Español', sub:'Matteo, Leslie e Leo · 22 dicembre – 4 gennaio', save:'Salva foto', bigmap:'Mappa grande', watch:'Guarda il video', onmap:'Vedi sulla mappa', wait:'Carico…', bad:'Questo link non è completo: chiedete di rimandarlo.', err:'Non riesco a leggere il diario ora. Riprovate più tardi.', trip:'Tutto il viaggio', empty:'Qui non c’è ancora niente.', close:'Chiudi', demo:'ANTEPRIMA · testi, foto e luoghi sono di esempio' },
-    es: { loc:'es-ES', other:'Italiano', sub:'Matteo, Leslie y Leo · 22 de diciembre – 4 de enero', save:'Guardar foto', bigmap:'Mapa grande', watch:'Ver el vídeo', onmap:'Ver en el mapa', wait:'Cargando…', bad:'Este enlace no está completo: pidan que se lo envíen otra vez.', err:'No consigo leer el diario ahora. Inténtenlo más tarde.', trip:'Todo el viaje', empty:'Todavía no hay nada aquí.', close:'Cerrar', demo:'VISTA PREVIA · textos, fotos y lugares son de ejemplo' }
+    it: { loc:'it-IT', other:'Español', sub:'Matteo, Leslie e Leo · 22 dicembre – 4 gennaio', save:'Salva foto', bigmap:'Mappa grande', watch:'Guarda il video', onmap:'Vedi sulla mappa', wait:'Carico…', bad:'Questo link non è completo: chiedete di rimandarlo.', err:'Non riesco a leggere il diario ora. Riprovate più tardi.', trip:'Tutto il viaggio', empty:'Qui non c’è ancora niente.', close:'Chiudi', demo:'ANTEPRIMA · testi, foto e luoghi sono di esempio', cname:'Il tuo nome', ctext:'Scrivi un commento…', csend:'Invia', cbtn:'Commenta', creply:'Rispondi', cdel:'Elimina', csure:'Sicuro?', cown:'in viaggio', cerr:'Commento non inviato. Riprova.', cago:'ora' },
+    es: { loc:'es-ES', other:'Italiano', sub:'Matteo, Leslie y Leo · 22 de diciembre – 4 de enero', save:'Guardar foto', bigmap:'Mapa grande', watch:'Ver el vídeo', onmap:'Ver en el mapa', wait:'Cargando…', bad:'Este enlace no está completo: pidan que se lo envíen otra vez.', err:'No consigo leer el diario ahora. Inténtenlo más tarde.', trip:'Todo el viaje', empty:'Todavía no hay nada aquí.', close:'Cerrar', demo:'VISTA PREVIA · textos, fotos y lugares son de ejemplo', cname:'Tu nombre', ctext:'Escribe un comentario…', csend:'Enviar', cbtn:'Comentar', creply:'Responder', cdel:'Eliminar', csure:'¿Seguro?', cown:'de viaje', cerr:'Comentario no enviado. Inténtalo otra vez.', cago:'ahora' }
   };
 
   /* disegni al posto delle foto vere, in JPEG cosi' si possono salvare */
@@ -779,7 +793,8 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 
   /* dati di esempio: nella versione vera arrivano solo gli elementi con "Mostra anche a casa" acceso */
   var DEMO = location.protocol === 'file:' && !location.hash, KEY = (location.hash.match(/k=([0-9a-f]{40})/) || [])[1];
-  var status = DEMO ? '' : KEY ? 'wait' : 'bad', PHOTOS = {}, POSTS = [], fitted = '';
+  var status = DEMO ? '' : KEY ? 'wait' : 'bad', PHOTOS = {}, POSTS = [], fitted = '', COMMENTS = [], DB = null, DRAFT = {}, OPEN = {};
+  if (DEMO) COMMENTS = [{ id:'c1', post:'2026-12-2222:15', name:'Nonna', text:'Che bello, buon viaggio!', at:Date.now() - 7200000, uid:'x', re:'', own:false }, { id:'c2', post:'2026-12-2222:15', name:'Matteo', text:'Grazie nonna, ti pensiamo!', at:Date.now() - 3600000, uid:'y', re:'c1', own:true }];
   var DATA = !DEMO ? [] : [
     { day:'2026-12-22', time:'22:15', who:'Matteo', la:29.9902, lo:-95.3368, text:'Siamo atterrati!', imgs:[pic('✈️','#27406b','#d98b5f')] },
     { day:'2026-12-23', time:'18:40', who:'Leslie', la:30.1190, lo:-95.4230, text:'Prima spesa da H-E-B e compleanno festeggiato con una bistecca enorme.', imgs:[pic('🛒','#7fb2d9','#e8d9b5'), pic('🥩','#5b2a1d','#c98a5a')] },
@@ -861,6 +876,61 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
   $('prev').onclick = function () { show(at - 1); };
   $('next').onclick = function () { show(at + 1); };
 
+  /* commenti: ognuno scrive sotto il foglio; i commenti stanno in family/{chiave}/comments.
+     Chi risponde dall'app (own:true) e' evidenziato; "re" e' il commento a cui si risponde. */
+  function myUid() { return DEMO ? 'demo' : (firebase.auth().currentUser || {}).uid; }
+  function cLine(c, T) {
+    var r = el('div', 'c' + (c.re ? ' re' : '') + (c.own ? ' own' : '')), d = new Date(c.at);
+    r.appendChild(el('b', '', c.name)); if (c.own) r.appendChild(el('span', 'tag', T.cown));
+    r.appendChild(document.createTextNode(' ' + c.text));
+    r.appendChild(el('small', '', c.at ? d.toLocaleDateString(T.loc, { day:'numeric', month:'short' }) + ' ' + d.toLocaleTimeString(T.loc, { hour:'2-digit', minute:'2-digit' }) : T.cago));
+    if (c.uid && c.uid === myUid()) {
+      var x = el('button', 'lnk', T.cdel); x.type = 'button'; x.style.marginLeft = '8px';
+      x.onclick = function () {
+        if (x.textContent !== T.csure) { x.textContent = T.csure; return; }
+        if (DEMO) { COMMENTS = COMMENTS.filter(function (z) { return z.id !== c.id; }); render(); } else DB.collection('comments').doc(c.id).delete().catch(function () {});
+      };
+      r.appendChild(x);
+    }
+    return r;
+  }
+  function commentForm(pid, re, T) {
+    var key = re ? pid + '>' + re : pid, f = el('form'), nm = el('input'), tx = el('textarea'), bt = el('button', 'pill', T.csend), er = el('div', 'err');
+    nm.placeholder = T.cname; nm.maxLength = 40; nm.autocomplete = 'nickname'; try { nm.value = localStorage.getItem('casaName') || ''; } catch (e) {}
+    tx.placeholder = T.ctext; tx.maxLength = 500; tx.rows = 2; tx.setAttribute('data-c', key); tx.value = DRAFT[key] || '';
+    tx.oninput = function () { DRAFT[key] = tx.value; };
+    bt.type = 'submit';
+    f.appendChild(nm); f.appendChild(tx); f.appendChild(bt); f.appendChild(er);
+    f.style.display = OPEN[key] ? '' : 'none'; f.setAttribute('data-f', key);
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var name = nm.value.trim().slice(0, 40), text = tx.value.trim().slice(0, 500); if (!name || !text) return;
+      try { localStorage.setItem('casaName', name); } catch (e2) {}
+      bt.disabled = true; er.textContent = '';
+      var done = function () { DRAFT[key] = ''; tx.value = ''; bt.disabled = false; };
+      if (DEMO) { COMMENTS.push({ id:'d' + Date.now(), post:pid, name:name, text:text, at:Date.now(), uid:'demo', re:re || '', own:false }); done(); if (re) OPEN[key] = false; render(); return; }
+      var doc = { post:pid, name:name, text:text, uid:myUid(), createdAt:firebase.firestore.FieldValue.serverTimestamp() }; if (re) doc.re = re;
+      DB.collection('comments').add(doc).then(function () { done(); if (re) { OPEN[key] = false; render(); } }, function () { bt.disabled = false; er.textContent = T.cerr; });
+    };
+    return f;
+  }
+  function commentBox(x, T) {
+    var box = el('div', 'cm'), pid = x.id || x.day + x.time, btn = el('button', 'pill save', '💬 ' + T.cbtn); btn.type = 'button';
+    var all = COMMENTS.filter(function (c) { return c.post === pid; }).sort(function (a, b) { return a.at - b.at; });
+    all.filter(function (c) { return !c.re || !all.some(function (p) { return p.id === c.re; }); }).forEach(function (c) {
+      box.appendChild(cLine(c, T));
+      all.filter(function (r) { return r.re === c.id; }).forEach(function (r) { box.appendChild(cLine(r, T)); });
+      if (status) return;
+      var rk = pid + '>' + c.id, rb = el('button', 'lnk', T.creply), rf = commentForm(pid, c.id, T); rb.type = 'button';
+      rb.onclick = function () { OPEN[rk] = !OPEN[rk]; rf.style.display = OPEN[rk] ? '' : 'none'; if (OPEN[rk]) rf.querySelector('textarea').focus(); };
+      box.appendChild(rb); box.appendChild(rf);
+    });
+    if (status) return { box:box, btn:null };
+    var f = commentForm(pid, '', T);
+    btn.onclick = function () { OPEN[pid] = !OPEN[pid]; f.style.display = OPEN[pid] ? '' : 'none'; if (OPEN[pid]) f.querySelector('textarea').focus(); };
+    box.appendChild(f); return { box:box, btn:btn };
+  }
+
   function render() {
     var T = L10N[lang];
     document.documentElement.lang = lang;
@@ -871,11 +941,12 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 
     var list = DATA.filter(function (x) { return !day || x.day === day; });
     GALLERY = [];
+    var ae = document.activeElement, focusId = ae && ae.getAttribute && ae.getAttribute('data-c'), focusPos = focusId ? ae.selectionStart : 0;
     var feed = $('feed'), top = feed.scrollTop, last = '', pts = []; feed.innerHTML = ''; if (map) layer.clearLayers();
     if (!list.length) feed.appendChild(el('p', 'empty', T[status || 'empty']));
     list.forEach(function (x) {
       if (x.day !== last) { feed.appendChild(el('h2', '', dayName(x.day))); last = x.day; }
-      var card = el('article'), meta = el('div', 'meta');
+      var card = el('article'), meta = el('div', 'meta'), lastActs = null;
       meta.appendChild(el('span', '', x.time + ' · ' + x.who));
       var w = el('button', 'where', '📍 ' + (x.place || T.onmap)); w.type = 'button'; if (x.la != null) meta.appendChild(w); card.appendChild(meta);
       if (x.text) card.appendChild(el('p', 'tx', x.text));
@@ -887,11 +958,12 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
         var gi = GALLERY.push({ src:src, name:name, text:x.text, yt:yt || '' }) - 1;
         p.onclick = function () { show(gi); }; fig.appendChild(p);
         var w2 = x.meta && x.meta[n] && x.meta[n].when; if (w2) fig.appendChild(el('div', 'meta', dayName(w2.day, true) + ' · ' + w2.time));
-        if (yt) { var a = el('button', 'pill save', '▶ ' + T.watch); a.type = 'button'; a.onclick = function () { show(gi); }; fig.appendChild(a); }
-        else fig.appendChild(saveButton(src, name));
+        if (yt) { var a = el('button', 'pill save', '▶ ' + T.watch); a.type = 'button'; a.onclick = function () { show(gi); }; var acts = el('div', 'acts'); acts.appendChild(a); fig.appendChild(acts); lastActs = acts; }
+        else { var acts2 = el('div', 'acts'); acts2.appendChild(saveButton(src, name)); fig.appendChild(acts2); lastActs = acts2; }
         card.appendChild(fig);
       });
       if (x.note) card.appendChild(el('div', 'post', x.note));
+      if (x.id || DEMO) { var cb = commentBox(x, T); if (cb.btn) { if (lastActs) lastActs.appendChild(cb.btn); else { var ra = el('div', 'acts'); ra.appendChild(cb.btn); card.appendChild(ra); } } card.appendChild(cb.box); }
       feed.appendChild(card);
       // ogni foto scattata in un altro posto ha il suo cerchio
       var done = {};
@@ -908,6 +980,7 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
       w.onclick = function () { mark(card); map.setView(ll, 14); };
     });
     feed.scrollTop = top;
+    if (focusId) { var f = feed.querySelector('textarea[data-c="' + focusId + '"]'); if (f) { f.focus(); try { f.setSelectionRange(focusPos, focusPos); } catch (e) {} } }
     if (!map) return;
     map.invalidateSize();
     if (fitted === day + JSON.stringify(pts)) return;   // non spostare la mappa se i punti non cambiano
@@ -931,7 +1004,7 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
         imgs.push(u); meta.push({ yt:/^[A-Za-z0-9_-]{6,20}$/.test(m.yt || '') ? m.yt : '', loc:ok(m.loc) ? m.loc : null, when:m.day && (m.day !== p.day || m.time !== p.time) ? { day:String(m.day), time:String(m.time) } : null });
       });
       var own = meta.map(function (m) { return m.loc; }).filter(Boolean)[0], loc = own || (ok(p.loc) ? p.loc : {});
-      return { day:String(p.day), time:String(p.time || ''), who:String(p.user || ''), text:String(p.text || ''), la:ok(loc) ? loc.la : null, lo:loc.lo, imgs:imgs, meta:meta, empty:!imgs.length && (p.photos || []).length > 0 };
+      return { id:p._id || '', day:String(p.day), time:String(p.time || ''), who:String(p.user || ''), text:String(p.text || ''), la:ok(loc) ? loc.la : null, lo:loc.lo, imgs:imgs, meta:meta, empty:!imgs.length && (p.photos || []).length > 0 };
     }).filter(function (x) { return x.text || !x.empty; }).sort(function (a, b) { return (a.day + a.time).localeCompare(b.day + b.time); });
     render();
   }
@@ -939,9 +1012,12 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
     if (!window.firebase || !window.FIREBASE_CONFIG) { status = 'err'; render(); return; }
     firebase.initializeApp(window.FIREBASE_CONFIG);
     firebase.auth().signInAnonymously().then(function () {
-      var fam = firebase.firestore().collection('family').doc(KEY);
+      var fam = DB = firebase.firestore().collection('family').doc(KEY);
+      fam.collection('comments').onSnapshot(function (snap) {
+        COMMENTS = snap.docs.map(function (d) { var c = d.data(); return { id:d.id, post:String(c.post || ''), name:String(c.name || ''), text:String(c.text || ''), uid:String(c.uid || ''), re:String(c.re || ''), own:c.own === true, at:c.createdAt && c.createdAt.toMillis ? c.createdAt.toMillis() : Date.now() }; }); soon();
+      }, function () {});
       fam.collection('posts').onSnapshot(function (snap) {
-        status = ''; POSTS = snap.docs.map(function (d) { return d.data(); }); soon();
+        status = ''; POSTS = snap.docs.map(function (d) { var o = d.data(); o._id = d.id; return o; }); soon();
         POSTS.forEach(function (p) {
           (p.photos || []).forEach(function (id) {
             if (id in PHOTOS) return; PHOTOS[id] = '';
