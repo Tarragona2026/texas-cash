@@ -878,6 +878,7 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
 
   /* commenti: ognuno scrive sotto il foglio; i commenti stanno in family/{chiave}/comments.
      Chi risponde dall'app (own:true) e' evidenziato; "re" e' il commento a cui si risponde. */
+  var PUSH_URL = 'https://texas-push.xmastexas.workers.dev/comment';
   function myUid() { return DEMO ? 'demo' : (firebase.auth().currentUser || {}).uid; }
   function cLine(c, T) {
     var r = el('div', 'c' + (c.re ? ' re' : '') + (c.own ? ' own' : '')), d = new Date(c.at);
@@ -910,7 +911,10 @@ article:nth-of-type(even) .pola, .fig:nth-of-type(even) .pola { transform:rotate
       var done = function () { DRAFT[key] = ''; tx.value = ''; bt.disabled = false; };
       if (DEMO) { COMMENTS.push({ id:'d' + Date.now(), post:pid, name:name, text:text, at:Date.now(), uid:'demo', re:re || '', own:false }); done(); if (re) OPEN[key] = false; render(); return; }
       var doc = { post:pid, name:name, text:text, uid:myUid(), createdAt:firebase.firestore.FieldValue.serverTimestamp() }; if (re) doc.re = re;
-      DB.collection('comments').add(doc).then(function () { done(); if (re) { OPEN[key] = false; render(); } }, function () { bt.disabled = false; er.textContent = T.cerr; });
+      DB.collection('comments').add(doc).then(function (ref) {
+        try { fetch(PUSH_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ id:ref.id }), keepalive:true }).catch(function () {}); } catch (e3) {}   // avvisa i telefoni di famiglia
+        done(); if (re) { OPEN[key] = false; render(); }
+      }, function () { bt.disabled = false; er.textContent = T.cerr; });
     };
     return f;
   }
