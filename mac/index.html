@@ -945,7 +945,7 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
   };
 
   /* ---------- Firebase: il Mac scarica spese, foto e diari dai telefoni ---------- */
-  var cloud = { db: null, unsubs: [], album: [], diary: [], full: {}, view: 'spese', status: 'Non collegato.', last: null };
+  var cloud = { db: null, unsubs: [], album: [], diary: [], comm: [], full: {}, view: 'spese', status: 'Non collegato.', last: null };
   var CLOUD_PAL = ['#c0391f', '#0a84ff', '#1c9b4c', '#bf5af2', '#e07b00'];
   function slug(x) { return String(x || 'utente').toLowerCase().replace(/[^a-z0-9]+/g, '') || 'utente'; }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
@@ -1007,9 +1007,16 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
         if (cloud.view === 'posizioni') renderPosView();
       }, function () {}));
       cloud.unsubs.push(tr.collection('diaryShared').onSnapshot(function (snap) {       // fogli che i telefoni hanno scelto di condividere: nessuna chiave, nessun PIN
-        cloud.diary = snap.docs.map(function (x) { var v = x.data(); return { id: x.id, user: v.user, day: v.day, text: v.text || '', photos: v.photos || [], loc: v.loc || null, pl: v.pl || {}, ts: v.ts, upd: v.upd }; });
+        cloud.diary = snap.docs.map(function (x) { var v = x.data(); return { id: x.id, user: v.user, day: v.day, text: v.text || '', photos: v.photos || [], loc: v.loc || null, pl: v.pl || {}, vid: v.vid || {}, ts: v.ts, upd: v.upd }; });
         if (cloud.view === 'diario' || cloud.view === 'mappa') showView(cloud.view);
       }, err));
+      tr.collection('meta').doc('family').get().then(function (m) {        // chiave di famiglia: da li' si leggono i commenti ai fogli condivisi (sola lettura)
+        var k = m.exists && m.data().key; if (!k || typeof k !== 'string') return;
+        cloud.unsubs.push(cloud.db.collection('family').doc(k).collection('comments').onSnapshot(function (snap) {
+          cloud.comm = snap.docs.map(function (x) { var c = x.data(); return { id: x.id, post: String(c.post || ''), name: String(c.name || ''), text: String(c.text || ''), own: c.own === true, at: c.createdAt && c.createdAt.toMillis ? c.createdAt.toMillis() : 0 }; }).sort(function (a, b) { return a.at - b.at; });
+          if (cloud.view === 'diario') renderDiaryView();
+        }, function () {}));
+      }, function () {});
     }, function () { setCloudStatus('Accesso anonimo non riuscito.'); });
   }
   function fetchFullPhoto(id) {
@@ -1459,6 +1466,8 @@ var CAL_DEF = {"2026-12-22": [["22:00", "Arrivo all'aeroporto di Houston (IAH)",
         photos.forEach(function (id, i) {                       // ogni foto con la sua mappa accanto
           var row = el('div', 'djrow'), ph = el('div', 'djph'), lc = (d.pl && d.pl[id]) || d.loc || null;
           row.appendChild(ph); if (lc) row.appendChild(miniMap(lc.la, lc.lo)); else row.className = 'djrow one'; c.appendChild(row);
+          var yt = d.vid && d.vid[id];
+          if (typeof yt === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(yt)) { var va = el('a', 'cbtn', '▶ Guarda il video'); va.href = 'https://www.youtube.com/watch?v=' + yt; va.target = '_blank'; va.rel = 'noopener'; va.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:2'; ph.style.position = 'relative'; ph.appendChild(va); }
           fetchDiaryPhoto(d.user, id).then(function (u) {
             if (!u) return; var im = document.createElement('img'); im.src = u; im.alt = 'Foto del diario'; im.style.cursor = 'pointer';
             im.onclick = function () { lightbox(photos.map(function (pid) { return { src: fetchDiaryPhoto(d.user, pid), cap: d.user + ' · ' + dayLabel(d.day), link: d.loc ? mapsLink(d.loc) : '', name: 'diario-' + pid + '.jpg' }; }), i); }; ph.appendChild(im);
@@ -1473,6 +1482,16 @@ var CAL_DEF = {"2026-12-22": [["22:00", "Arrivo all'aeroporto di Houston (IAH)",
         c.appendChild(el('div', 'label', 'Spese del giorno'));
         ex.sort(function (a, b) { return (a.ora || '').localeCompare(b.ora || ''); }).forEach(function (e) { c.appendChild(el('div', 'row', '<span>' + esc((e.ora ? e.ora + ' · ' : '') + (e.store || e.desc || 'senza nome') + ' · ' + e.cat) + '</span><span class="v num">' + usd(e.usd) + '</span>')); });
         c.appendChild(el('div', 'row', '<span><b>Totale</b></span><span class="v num">' + usd(sum(ex, 'usd')) + '</span>'));
+      }
+      var pid = 'd_' + slug(d.user) + '_' + String(d.day || ''), cm = cloud.comm.filter(function (q) { return q.post === pid; });
+      if (cm.length) {                                          // commenti della famiglia e dei telefoni (sola lettura)
+        c.appendChild(el('div', 'label', 'Commenti · ' + cm.length));
+        cm.forEach(function (q) {
+          var b = el('div', 'row'); b.style.cssText = 'flex-direction:column;align-items:' + (q.own ? 'flex-end' : 'flex-start') + ';gap:2px';
+          var bub = el('div', '', ''); bub.textContent = q.text; bub.style.cssText = 'max-width:80%;padding:6px 12px;border-radius:14px;' + (q.own ? 'background:#0a84ff;color:#fff' : 'background:rgba(120,120,128,.18)');
+          var who = el('span', 'sub2', ''); who.textContent = q.name + (q.at ? ' · ' + new Date(q.at).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' ' + hhmm(q.at) : '');
+          b.appendChild(who); b.appendChild(bub); c.appendChild(b);
+        });
       }
       if (d.loc) { var l = el('a', 'cbtn', 'Apri il posto in Mappe'); l.href = mapsLink(d.loc); l.target = '_blank'; l.rel = 'noopener'; c.appendChild(l); }
       v.appendChild(c);
