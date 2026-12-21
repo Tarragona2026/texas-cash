@@ -783,7 +783,6 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
   function renderBudgetView() {
     var v = $('budgetView'); v.innerHTML = '';
     var names = Object.keys(st.people).sort();
-    if (!names.length) { var em = el('div', 'panel glass'); em.appendChild(el('div', 'sub2', 'Ancora nessun dato: collegati con il codice viaggio per vedere il budget.')); v.appendChild(em); return; }
     var top = 0, sp = 0, topE = 0, spE = 0, per = [], recs = [];
     names.forEach(function (n) { var p = st.people[n], t = sum(p.topups, 'usd'), x = sum(p.expenses, 'usd'); top += t; sp += x; topE += sum(p.topups, 'eur'); spE += sum(p.expenses, 'eur'); per.push({ n: n, t: t, x: x, l: t - x }); p.topups.forEach(function (r) { recs.push({ n: n, r: r }); }); });
     var left = top - sp, pct = top > 0 ? Math.min(100, sp / top * 100) : 0, cls = !top ? '' : pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : 'good';
