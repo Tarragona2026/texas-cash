@@ -938,10 +938,30 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
     } catch (e) { console.error(e); toast('Non sono riuscito a creare il PDF'); }
   };
   var rsArmed = false;
+  function localReset() { st = { people: {}, deleted: [], comments: {}, tripBudget: 0, trip: st.trip, rmDone: st.rmDone }; persist(); render(); }
+  /* azzera spese, ricariche, foto degli scontrini e plafond: sul Mac, nel database e sui telefoni/iPad */
   $('reset').onclick = function () {
     var b = $('reset');
     if (!rsArmed) { rsArmed = true; b.textContent = 'Conferma azzera'; setTimeout(function () { rsArmed = false; b.textContent = 'Azzera tutto'; }, 3000); return; }
-    st = { people: {}, deleted: [], comments: {}, tripBudget: st.tripBudget || 0 }; persist(); render(); b.textContent = 'Azzera tutto'; rsArmed = false;
+    rsArmed = false; b.textContent = 'Azzera tutto';
+    if (!(cloud.db && st.trip)) {
+      if (!confirm('Il Mac non è collegato al database: azzero SOLO questo schermo. Spese e ricariche tornerebbero collegandosi.\n\nContinuo?')) return;
+      localReset(); toast('Azzerato solo su questo schermo'); return;
+    }
+    var tr = cloud.db.collection('trips').doc(st.trip);
+    b.disabled = true; toast('Controllo cosa c\'è online…');
+    tr.collection('items').get().then(function (snap) {
+      var n = snap.size;
+      if (!confirm('Azzero TUTTO?\n\n• ' + n + ' voci tra spese e ricariche (e le foto degli scontrini) eliminate dal database\n• plafond di viaggio a zero\n• sparisce anche da telefoni e iPad\n\nNon si recupera. Foto album, diari e programma restano.')) { b.disabled = false; return null; }
+      toast('Elimino…');
+      var refs = [], users = {};
+      Object.keys(st.people).forEach(function (u) { users[u] = 1; });
+      snap.docs.forEach(function (d) { var v = d.data(); users[(v.user || '').trim() || 'Senza nome'] = 1; refs.push(d.ref); refs.push(tr.collection('photos').doc(d.id)); });
+      var chunks = []; for (var i = 0; i < refs.length; i += 400) chunks.push(refs.slice(i, i + 400));
+      return Promise.all(chunks.map(function (c) { var bt = cloud.db.batch(); c.forEach(function (r) { bt.delete(r); }); return bt.commit(); }))
+        .then(function () { var ts = Date.now(); return Promise.all(Object.keys(users).map(function (u) { return tr.collection('removals').doc('u_' + slug(u) + '_' + ts).set({ kind: 'user', user: u, by: 'Mac', ts: ts }); })); })
+        .then(function () { localReset(); toast('Tutto azzerato: ' + n + ' voci eliminate, anche dai telefoni'); });
+    }).catch(function () { toast('Non riesco ad azzerare: controlla la rete e riprova'); }).then(function () { b.disabled = false; });
   };
 
   /* ---------- Firebase: il Mac scarica spese, foto e diari dai telefoni ---------- */
