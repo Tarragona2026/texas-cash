@@ -311,7 +311,7 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
 .r { text-align: right; }
 .brc { display: grid; grid-template-columns: 1.6fr 1fr auto; column-gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--sep); align-items: baseline; }
 .brc .bd { color: var(--ink-soft); font-size: .9rem; } .brc .in { color: var(--good); font-weight: 600; } .brc.tot { border-bottom: 0; border-top: 2px solid var(--ink); font-weight: 700; }
-.bplaf .bset { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; } .bplaf .bset input { flex: 1 1 180px; min-width: 0; min-height: 40px; border-radius: 10px; border: 1px solid var(--glass-line); background: var(--field); color: var(--ink); padding: 0 12px; font-size: 1rem; } .bplaf .bset .cur { font-weight: 700; color: var(--ink-soft); }
+.bplaf .bset { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; } .bplaf .bset input { flex: 1 1 180px; min-width: 0; min-height: 40px; border-radius: 10px; border: 1px solid var(--glass-line); background: var(--field); color: var(--ink); padding: 0 12px; font-size: 1rem; } .bplaf .bset .cur { font-weight: 700; color: var(--ink-soft); } .bplaf .bset select { min-height: 40px; border-radius: 10px; border: 1px solid var(--glass-line); background: var(--field); color: var(--ink); padding: 0 10px; font-size: 1rem; }
 .bplaf .left { font-size: 2.6rem; }
 /* ===== Documenti caricati dal Mac ===== */
 .dform { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0 4px; } .dform input[type=text] { flex: 1 1 220px; min-width: 0; min-height: 38px; border-radius: 10px; border: 1px solid var(--glass-line); background: var(--field); color: var(--ink); padding: 0 12px; font-size: .95rem; }
@@ -802,6 +802,27 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
     row.appendChild(el('span', 'cur', '$')); row.appendChild(inp); row.appendChild(go);
     if (P) { var rm = el('button', 'btn ghost small', 'Togli'); rm.type = 'button'; rm.onclick = function () { st.tripBudget = 0; persist(); renderBudgetView(); toast('Plafond di viaggio tolto'); }; row.appendChild(rm); }
     pv.appendChild(row); v.appendChild(pv);
+    /* ricarica scritta dal Mac: va nel database come quelle dei telefoni (kind 'ricarica') e ricompare qui da sola */
+    var rp = el('section', 'panel glass bplaf'); rp.appendChild(el('h3', '', 'Aggiungi una ricarica'));
+    var rr = el('div', 'bset'), sel = document.createElement('select'), amt = document.createElement('input'), nt = document.createElement('input'), add = el('button', 'btn', 'Aggiungi');
+    var seen = {}, opts = ['Matteo', 'Leslie', 'Leo'].concat(names);
+    opts.forEach(function (n) { var k = n.toLowerCase(); if (seen[k]) return; seen[k] = 1; var o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    sel.setAttribute('aria-label', 'Persona'); amt.type = 'text'; amt.inputMode = 'decimal'; amt.placeholder = 'Importo in dollari'; amt.setAttribute('aria-label', 'Importo della ricarica in dollari');
+    nt.type = 'text'; nt.placeholder = 'Nota (facoltativa)'; nt.setAttribute('aria-label', 'Nota'); add.type = 'button';
+    function addTop() {
+      var n = parseFloat(String(amt.value).replace(/\s/g, '').replace(',', '.'));
+      if (!isFinite(n) || n <= 0) { toast('Scrivi un importo'); return; }
+      if (!(cloud.db && st.trip)) { toast('Collegati prima con il codice viaggio'); return; }
+      var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), usdv = Math.round(n * 100) / 100;
+      add.disabled = true;
+      cloud.db.collection('trips').doc(st.trip).collection('items').doc(id).set({ id: id, kind: 'ricarica', user: sel.value, usd: usdv, note: nt.value.trim(), ts: Date.now(), by: 'Mac' })
+        .then(function () { amt.value = ''; nt.value = ''; toast('Ricarica di ' + usd(usdv) + ' per ' + sel.value + ' aggiunta'); }, function () { toast('Non riesco a salvare: controlla la rete'); })
+        .then(function () { add.disabled = false; });
+    }
+    add.onclick = addTop; amt.addEventListener('keydown', function (e) { if (e.key === 'Enter') addTop(); });
+    rr.appendChild(sel); rr.appendChild(el('span', 'cur', '$')); rr.appendChild(amt); rr.appendChild(nt); rr.appendChild(add); rp.appendChild(rr);
+    rp.appendChild(el('div', 'sub2', 'Compare qui sul Mac e nei report; sui telefoni non si aggiunge da sola al loro "rimasto".'));
+    v.appendChild(rp);
     var hero = el('section', 'panel glass bhero');
     hero.appendChild(el('div', 'label', 'Rimasto da spendere (ricariche di tutti meno spese)')); hero.appendChild(el('div', 'left num ' + cls, top || sp ? (left < 0 ? '−' : '') + usd(Math.abs(left)) : '—'));
     hero.appendChild(el('div', 'sub2 num', (topE - spE < 0 ? '−' : '') + eur(Math.abs(topE - spE))));
