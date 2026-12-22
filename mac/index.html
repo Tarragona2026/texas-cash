@@ -508,6 +508,10 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
   try { var s0 = JSON.parse(localStorage.getItem(KEY)); if (s0 && s0.people) st = s0; } catch (e) {}
   if (!st.comments) st.comments = {};
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  /* Matteo, Leslie e Leo ci sono sempre, anche senza voci (dopo un azzeramento o un "Rimuovi" per sbaglio) */
+  var FIXED = ['Matteo', 'Leslie', 'Leo'];
+  function ensureFixed() { FIXED.forEach(function (n) { var p = st.people[n]; if (!p) p = st.people[n] = { expenses: [], topups: [], italy: [] }; if (!p.expenses) p.expenses = []; if (!p.topups) p.topups = []; if (!p.italy) p.italy = []; }); }
+  ensureFixed();
   var $ = function (id) { return document.getElementById(id); };
   function f(n) { return n.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function usd(n) { return (n < 0 ? '-' : '') + '$' + f(Math.abs(n)); }
@@ -714,7 +718,7 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
     var h = el('h2', '', '<span><i style="display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:' + personColor(name) + '"></i>' + esc(name) + '</span>');
     var rm = el('button', 'btn ghost small', 'Rimuovi'); var armed = false;
     rm.onclick = function () { if (!armed) { armed = true; rm.textContent = 'Conferma?'; setTimeout(function () { armed = false; rm.textContent = 'Rimuovi'; }, 3000); return; } delete st.people[name]; persist(); render(); };
-    h.appendChild(rm); col.appendChild(h);
+    if (FIXED.indexOf(name) < 0) h.appendChild(rm); col.appendChild(h);
     var ent = [];
     p.topups.forEach(function (t) { ent.push({ k: 't', ts: tsOf(t), o: t }); });
     p.expenses.forEach(function (e) { ent.push({ k: 'e', ts: tsOf(e), o: e }); });
@@ -813,10 +817,11 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
       var n = parseFloat(String(amt.value).replace(/\s/g, '').replace(',', '.'));
       if (!isFinite(n) || n <= 0) { toast('Scrivi un importo'); return; }
       if (!(cloud.db && st.trip)) { toast('Collegati prima con il codice viaggio'); return; }
+      var pp = st.people[sel.value], before = pp ? sum(pp.topups, 'usd') - sum(pp.expenses, 'usd') : 0;
       var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), usdv = Math.round(n * 100) / 100;
       add.disabled = true;
       cloud.db.collection('trips').doc(st.trip).collection('items').doc(id).set({ id: id, kind: 'ricarica', user: sel.value, usd: usdv, note: nt.value.trim(), ts: Date.now(), by: 'Mac' })
-        .then(function () { amt.value = ''; nt.value = ''; toast('Ricarica di ' + usd(usdv) + ' per ' + sel.value + ' aggiunta'); }, function () { toast('Non riesco a salvare: controlla la rete'); })
+        .then(function () { amt.value = ''; nt.value = ''; toast(sel.value + ': rimasto ' + usd(before) + ' + ricarica ' + usd(usdv) + ' = ' + usd(before + usdv)); }, function () { toast('Non riesco a salvare: controlla la rete'); })
         .then(function () { add.disabled = false; });
     }
     add.onclick = addTop; amt.addEventListener('keydown', function (e) { if (e.key === 'Enter') addTop(); });
@@ -958,7 +963,7 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
     } catch (e) { console.error(e); toast('Non sono riuscito a creare il PDF'); }
   };
   var rsArmed = false;
-  function localReset() { st = { people: {}, deleted: [], comments: {}, tripBudget: 0, trip: st.trip, rmDone: st.rmDone }; persist(); render(); }
+  function localReset() { st = { people: {}, deleted: [], comments: {}, tripBudget: 0, trip: st.trip, rmDone: st.rmDone }; ensureFixed(); persist(); render(); }
   /* azzera spese, ricariche, foto degli scontrini e plafond: sul Mac, nel database e sui telefoni/iPad */
   $('reset').onclick = function () {
     var b = $('reset');
@@ -1015,7 +1020,7 @@ select.sel { min-height: 34px; padding: 0 12px; font-size: .92rem; }
       p.expenses = by[u].expenses; p.italy = by[u].italy;
       p.topups = by[u].topups.filter(function (t) { return st.deleted.indexOf(tkey(u, t)) < 0; });
     });
-    persist(); render(); if (cloud.view !== 'spese') showView(cloud.view);
+    ensureFixed(); persist(); render(); if (cloud.view !== 'spese') showView(cloud.view);
   }
   function cloudConnect() {
     if (!window.firebase || !window.FIREBASE_CONFIG) { setCloudStatus('Firebase non disponibile (serve la rete).'); return; }
