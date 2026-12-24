@@ -1509,13 +1509,13 @@ var CAL_DEF = {"2026-12-22": [["22:00", "Arrivo all'aeroporto di Houston (IAH)",
       var photos = d.photos || [];
       if (photos.length) {
         photos.forEach(function (id, i) {                       // ogni foto con la sua mappa accanto
-          var row = el('div', 'djrow'), ph = el('div', 'djph'), lc = (d.pl && d.pl[id]) || d.loc || null;
+          var row = el('div', 'djrow'), ph = el('div', 'djph'), lc = d.pl && id in d.pl ? d.pl[id] : d.loc || null;
           row.appendChild(ph); if (lc) row.appendChild(miniMap(lc.la, lc.lo)); else row.className = 'djrow one'; c.appendChild(row);
           var yt = d.vid && d.vid[id];
           if (typeof yt === 'string' && /^[A-Za-z0-9_-]{6,20}$/.test(yt)) { var va = el('a', 'cbtn', '▶ Guarda il video'); va.href = 'https://www.youtube.com/watch?v=' + yt; va.target = '_blank'; va.rel = 'noopener'; va.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:2'; ph.style.position = 'relative'; ph.appendChild(va); }
           fetchDiaryPhoto(d.user, id).then(function (u) {
             if (!u) return; var im = document.createElement('img'); im.src = u; im.alt = 'Foto del diario'; im.style.cursor = 'pointer';
-            im.onclick = function () { lightbox(photos.map(function (pid) { return { src: fetchDiaryPhoto(d.user, pid), cap: d.user + ' · ' + dayLabel(d.day), link: d.loc ? mapsLink(d.loc) : '', name: 'diario-' + pid + '.jpg' }; }), i); }; ph.appendChild(im);
+            im.onclick = function () { lightbox(photos.map(function (pid) { return { src: fetchDiaryPhoto(d.user, pid), cap: d.user + ' · ' + dayLabel(d.day), link: (d.pl && pid in d.pl ? d.pl[pid] : d.loc) ? mapsLink(d.pl && pid in d.pl ? d.pl[pid] : d.loc) : '', name: 'diario-' + pid + '.jpg' }; }), i); }; ph.appendChild(im);
           });
         });
         if ((d.text || '').trim()) c.appendChild(el('div', 'tx', esc(d.text.trim())));
